@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>С Днем Рождения!</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+            background-color: #ffeaa7;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+   
+        #gif-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .floating-gif {
+            position: absolute;
+            width: 100px;
+            pointer-events: none;
+        }
+
+        #main-card {
+            position: relative;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 40px;
+            border-radius: 30px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            z-index: 10;
+            max-width: 600px;
+        }
+
+        .btn-container {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.1s;
+        }
+
+        #yes-btn {
+            background: #2ecc71;
+            color: white;
+        }
+
+        #no-btn {
+            background: #ff7675;
+            color: white;
+        }
+
+        #prove-btn {
+            background: #9b59b6;
+            color: white;
+            margin-top: 20px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* ИГРА */
+        #game-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #87CEEB;
+            z-index: 100;
+            display: none;
+            cursor: pointer;
+        }
+
+        #ground {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 50px;
+            background: #2ecc71;
+            z-index: 102;
+            border-top: 2px solid #27ae60;
+        }
+
+        .cloud {
+            position: absolute;
+            width: 150px;
+            z-index: 101;
+            opacity: 0.8;
+        }
+
+        #hero {
+            position: absolute;
+            left: 80px;
+            width: 100px;
+            height: 100px;
+            z-index: 105;
+            transition: left 2s linear;
+            object-fit: contain;
+            transform: translateZ(0);
+            backface-visibility: hidden;
+            filter: brightness(100%);
+        }
+
+        .cactus {
+            position: absolute;
+            bottom: 50px;
+            width: 40px;
+            height: 60px;
+            z-index: 104;
+        }
+
+        #gift {
+            position: absolute;
+            bottom: 45px;
+            right: 100px;
+            width: 120px;
+            height: 120px;
+            z-index: 103;
+            display: none;
+            cursor: pointer;
+            object-fit: contain;
+
+        }
+
+        #hint {
+            position: absolute;
+            bottom: 160px;
+            right: 60px;
+            background: white;
+            padding: 10px;
+            border-radius: 10px;
+            font-weight: bold;
+            display: none;
+            z-index: 110;
+            pointer-events: none;
+        }
+
+        #score {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 24px;
+            font-weight: bold;
+            background: rgba(255,255,255,0.7);
+            padding: 5px 15px;
+            border-radius: 10px;
+            z-index: 110;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="gif-container"></div>
+
+    <div id="main-card">
+        <div id="question-block">
+            <h1>Это ведь у Лизы сегодня День Рождения?</h1>
+            <div class="btn-container">
+                <button id="yes-btn">ДА</button>
+                <button id="no-btn">НЕТ</button>
+            </div>
+        </div>
+        <div id="final-block" class="hidden">
+            <h2 id="final-text">Конечно же у Лизы сегодня дршечка, к чему все эти вопросы :)</h2>
+            <button id="prove-btn">Ура-ура, пройди-ка мааальнькое испытание)</button>
+        </div>
+    </div>
+
+    <div id="game-screen">
+        <div id="score">Препятствий: 0 / 15</div>
+        <div id="hint">Нажми на экран, чтобы открыть подарок!</div>
+        <div id="ground"></div>
+
+        <video id="hero" autoplay loop muted playsinline>
+            <source src="krosh.mp4" type="video/mp4">
+        </video>
+
+        <img id="gift" src="giftclosed.png" alt="">
+    </div>
+
+    <script>
+        const heroOffset = 52;
+        const gifUrl = 'kit.gif';
+        const cactusImg = 'cactus.jpg';
+        const cloudImg = 'cloud.jpg';
+        const giftOpened = 'giftopen.png';
+
+        const hero = document.getElementById('hero');
+        hero.style.bottom = heroOffset + 'px';
+
+        const yesBtn = document.getElementById('yes-btn');
+        const proveBtn = document.getElementById('prove-btn');
+        const gameScreen = document.getElementById('game-screen');
+        const scoreElement = document.getElementById('score');
+        const gift = document.getElementById('gift');
+        const hint = document.getElementById('hint');
+        const gifContainer = document.getElementById('gif-container');
+
+        let escapes = 0;
+        let isJumping = false;
+        let score = 0;
+        let spawnedCacti = 0;
+        let gameActive = false;
+        let cactusTimeout;
+        let canOpenGift = false;
+
+        for (let i = 0; i < 8; i++) {
+            const img = document.createElement('img');
+            img.src = gifUrl;
+            img.className = 'floating-gif';
+            let posX = Math.random() * 80, posY = Math.random() * 80;
+            let vx = (Math.random() - 0.5) * 1.5, vy = (Math.random() - 0.5) * 1.5;
+            img.style.left = posX + 'vw'; img.style.top = posY + 'vh';
+            gifContainer.appendChild(img);
+            function move() {
+                posX += vx; posY += vy;
+                if (posX < 0 || posX > 90) vx *= -1;
+                if (posY < 0 || posY > 90) vy *= -1;
+                img.style.left = posX + 'vw'; img.style.top = posY + 'vh';
+                requestAnimationFrame(move);
+            }
+            move();
+        }
+
+        yesBtn.onmouseover = () => {
+            if (escapes < 5) {
+                yesBtn.style.position = 'fixed';
+                yesBtn.style.left = Math.random() * (window.innerWidth - 100) + 'px';
+                yesBtn.style.top = Math.random() * (window.innerHeight - 50) + 'px';
+                escapes++;
+            }
+        };
+
+        yesBtn.onclick = () => {
+            document.getElementById('question-block').classList.add('hidden');
+            document.getElementById('final-block').classList.remove('hidden');
+        };
+
+        proveBtn.onclick = () => {
+            alert("Пройди через 15 препятствий, и в конце будет подарочек!");
+            document.getElementById('main-card').classList.add('hidden');
+            gifContainer.classList.add('hidden');
+            gameScreen.style.display = 'block';
+            resetGame();
+            startClouds();
+        };
+
+        function jump() {
+            if (isJumping || !gameActive) return;
+            isJumping = true;
+            let pos = heroOffset;
+            let speed = 15;
+            let gravity = 0.8;
+            let currentSpeed = speed;
+
+            let jumpTimer = setInterval(() => {
+                pos += currentSpeed;
+                currentSpeed -= gravity;
+                hero.style.bottom = pos + 'px';
+                if (pos <= heroOffset) {
+                    clearInterval(jumpTimer);
+                    pos = heroOffset;
+                    hero.style.bottom = pos + 'px';
+                    isJumping = false;
+                }
+            }, 20);
+        }
+
+        gameScreen.addEventListener('click', () => {
+            if (canOpenGift) {
+                gift.src = giftOpened;
+                hint.style.display = 'none';
+                setTimeout(() => { alert("Лизааа, ещё раз дршкой! Япиии"); }, 500);
+            } else {
+                jump();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => { if (e.code === 'Space') jump(); });
+
+        function resetGame() {
+            document.querySelectorAll('.cactus').forEach(c => c.remove());
+            clearTimeout(cactusTimeout);
+            score = 0;
+            spawnedCacti = 0; 
+            scoreElement.innerText = `Препятствий: 0 / 15`;
+            gameActive = true;
+            canOpenGift = false;
+            createCactus();
+        }
+
+        function startClouds() {
+            setInterval(() => {
+                if (gameScreen.style.display === 'none') return;
+                const cloud = document.createElement('img');
+                cloud.src = cloudImg; cloud.className = 'cloud';
+                cloud.style.top = Math.random() * 200 + 'px';
+                cloud.style.right = '-200px';
+                gameScreen.appendChild(cloud);
+                let cloudPos = -200;
+                let moveCloud = setInterval(() => {
+                    cloudPos += 2; cloud.style.right = cloudPos + 'px';
+                    if (cloudPos > window.innerWidth + 200) { clearInterval(moveCloud); cloud.remove(); }
+                }, 20);
+            }, 3000);
+        }
+
+        function createCactus() {
+            if (!gameActive || spawnedCacti >= 15) return;
+
+            spawnedCacti++;
+            const cactus = document.createElement('img');
+            cactus.src = cactusImg;
+            cactus.classList.add('cactus');
+            cactus.style.right = '-60px';
+            gameScreen.appendChild(cactus);
+
+            let cactusPos = -60;
+            let moveCactus = setInterval(() => {
+                if (!gameActive) { clearInterval(moveCactus); cactus.remove(); return; }
+                cactusPos += 9; cactus.style.right = cactusPos + 'px';
+                let h = hero.getBoundingClientRect();
+                let c = cactus.getBoundingClientRect();
+                if (h.right > c.left + 25 && h.left < c.right - 25 && h.bottom > c.top + 25) {
+                    gameActive = false;
+                    alert("Ёлки-Иголки :(");
+                    resetGame();
+                }
+                if (cactusPos > window.innerWidth) {
+                    clearInterval(moveCactus);
+                    cactus.remove();
+                    if (gameActive) {
+                        score++;
+                        scoreElement.innerText = `Препятствий: ${score} / 15`;
+                        if (score >= 15) { finishGame(); }
+                    }
+                }
+            }, 16);
+
+            if (spawnedCacti < 15) {
+                cactusTimeout = setTimeout(createCactus, Math.random() * 800 + 1200);
+            }
+        }
+
+        function finishGame() {
+            gameActive = false;
+            clearTimeout(cactusTimeout);
+            gift.style.display = 'block';
+            hero.style.left = (window.innerWidth - 250) + 'px';
+            setTimeout(() => {
+                hint.style.display = 'block';
+                canOpenGift = true;
+                hero.pause();
+            }, 2000);
+        }
+
+        document.getElementById('no-btn').onclick = () => alert("Ну нажми ДА, чего ты)");
+    </script>
+</body>
+</html>
